@@ -1,4 +1,5 @@
-﻿using TimeTickSync.API.DTOs;
+﻿using System.Text.Json;
+using TimeTickSync.API.DTOs;
 using TimeTickSync.API.Repositories;
 
 namespace TimeTickSync.API.Services
@@ -19,9 +20,7 @@ namespace TimeTickSync.API.Services
             var company = await _companyRepository.GetByCompanyKeyAsync(companyKey);
 
             if (company == null)
-            {
-                throw new KeyNotFoundException($"Company not found with key: {companyKey}");
-            }
+                throw new KeyNotFoundException($"Company not found with key {companyKey}");
 
             return new SyncConfigResponseDto
             {
@@ -30,53 +29,31 @@ namespace TimeTickSync.API.Services
             };
         }
 
-        //public async Task<SyncDataResponseDto> SaveSyncDataAsync(Guid companyKey, object syncData)
-        //{
-        //    if (companyKey == Guid.Empty)
-        //    {
-        //        throw new ArgumentException("Company key cannot be empty", nameof(companyKey));
-        //    }
+        public async Task<SyncDataResponseDto> SyncAttendanceDataAsync(Guid companyKey, JsonElement data)
+        {
+            if (companyKey == Guid.Empty)
+                throw new ArgumentException("Company key cannot be empty", nameof(companyKey));
 
-        //    if (syncData == null)
-        //    {
-        //        throw new ArgumentNullException(nameof(syncData), "Sync data cannot be null");
-        //    }
+            var company = await _companyRepository.GetByCompanyKeyAsync(companyKey);
 
-        //    var company = await _companyRepository.GetByCompanyKeyAsync(companyKey);
+            if (company == null)
+                throw new KeyNotFoundException($"Company not found with key {companyKey}");
 
-        //    if (company == null)
-        //    {
-        //        throw new KeyNotFoundException($"Company not found with key: {companyKey}");
-        //    }
+            if (!company.IsSyncEnabled)
+                throw new InvalidOperationException("Sync is disabled for this company");
 
-        //    if (!company.IsSyncEnabled)
-        //    {
-        //        throw new InvalidOperationException("Sync is disabled for this company");
-        //    }
+            var jsonPayload = data.GetRawText();
 
-        //    // Serialize sync data to JSON
-        //    var jsonPayload = JsonSerializer.Serialize(syncData, new JsonSerializerOptions
-        //    {
-        //        WriteIndented = false,
-        //        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-        //    });
+            _logger.LogInformation("Processing record for company {CompanyId}", company.CompanyId);
 
-        //    var syncRecord = new SyncRecord
-        //    {
-        //        CompanyId = company.CompanyId,
-        //        JsonPayload = jsonPayload,
-        //        SyncedDate = DateTime.UtcNow
-        //    };
+            var recordId = await _companyRepository.SyncAttendanceRecordAsync(company.CompanyId, jsonPayload);
 
-        //    var savedRecord = await _companyRepository.AddSyncRecordAsync(syncRecord);
+            _logger.LogInformation("Sync completed: Record ID {RecordId}", recordId);
 
-        //    _logger.LogInformation($"Sync data saved for company {company.CompanyId}, record ID: {savedRecord.Id}");
-
-        //    return new SyncDataResponseDto
-        //    {
-        //        RecordId = savedRecord.Id,
-        //        SyncedDate = savedRecord.SyncedDate
-        //    };
-        //}
+            return new SyncDataResponseDto
+            {
+                RecordId = recordId
+            };
+        }
     }
 }

@@ -5,6 +5,6 @@ namespace TimeTickSync.API.Repositories
     public interface ICompanyRepository
     {
         Task<Company?> GetByCompanyKeyAsync(Guid companyKey);
-        //Task<SyncRecord> AddSyncRecordAsync(SyncRecord syncRecord);
+        Task<long> SyncAttendanceRecordAsync(int companyId, string jsonPayload);
     }
 }

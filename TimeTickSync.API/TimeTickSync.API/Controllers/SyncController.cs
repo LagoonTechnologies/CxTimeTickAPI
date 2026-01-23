@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
 using TimeTickSync.API.DTOs;
 using TimeTickSync.API.Services;
 
@@ -10,6 +11,7 @@ namespace TimeTickSync.API.Controllers
     {
         private readonly ICompanyService _companyService;
         private readonly ILogger<SyncController> _logger;
+        private const string COMPANY_KEY_HEADER = "x-company-key";
 
         public SyncController(ICompanyService companyService, ILogger<SyncController> logger)
         {
@@ -18,126 +20,97 @@ namespace TimeTickSync.API.Controllers
         }
 
         [HttpGet("config")]
-        [ProducesResponseType(typeof(ApiResponse<SyncConfigResponseDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(SyncConfigResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetSyncConfig()
         {
             try
             {
-                var validationResult = ValidateCompanyKey(out var companyKey);
-                if (validationResult != null) return validationResult;
+                bool isCompanyKeyValid = ValidateCompanyKey(out var companyKey, out var errorResult);
+                if (!isCompanyKeyValid) return errorResult!;
 
                 var syncConfig = await _companyService.GetSyncConfigAsync(companyKey);
 
-                return Ok(new ApiResponse<SyncConfigResponseDto>
-                {
-                    Success = true,
-                    Message = "Sync configuration retrieved successfully",
-                    Data = syncConfig
-                });
-            }
-            catch (KeyNotFoundException)
-            {
-                return Unauthorized(new ApiErrorResponse
-                {
-                    Message = "Company not found",
-                    ErrorCode = "COMPANY_NOT_FOUND"
-                });
-            }
-            catch (InvalidOperationException ex)
-            {
-                return Unauthorized(new ApiErrorResponse
-                {
-                    Message = ex.Message,
-                    ErrorCode = "SYNC_DISABLED"
-                });
+                return Ok(syncConfig);
             }
             catch (Exception ex)
             {
                 _logger.LogError($"Error in GetSyncConfig: {ex.Message}");
                 return StatusCode(500, new ApiErrorResponse
                 {
-                    Message = "An unexpected error occurred",
-                    ErrorCode = "INTERNAL_ERROR"
+                    Message = $"An unexpected error occurred: {ex.Message}",
                 });
             }
         }
 
-        //[HttpPost]
-        //[ProducesResponseType(typeof(ApiResponse<SyncDataResponseDto>), StatusCodes.Status201Created)]
-        //[ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
-        //[ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
-        //public async Task<IActionResult> SaveSyncData([FromBody] SyncDataRequestDto request)
-        //{
-        //    try
-        //    {
-        //        var validationResult = ValidateCompanyKey(out var companyKey);
-        //        if (validationResult != null) return validationResult;
+        [HttpPost]
+        [ProducesResponseType(typeof(SyncDataResponseDto), StatusCodes.Status201Created)]
+        [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> SyncData([FromBody] SyncDataRequestDto request)
+        {
+            try
+            {
+                bool isCompanyKeyValid = ValidateCompanyKey(out var companyKey, out var errorResult);
+                if (!isCompanyKeyValid) return errorResult!;
 
-        //        if (request?.SyncData == null)
-        //        {
-        //            return BadRequest(new ApiErrorResponse
-        //            {
-        //                Message = "Sync data cannot be empty",
-        //                ErrorCode = "EMPTY_SYNC_DATA"
-        //            });
-        //        }
+                if (request?.Data.ValueKind == JsonValueKind.Undefined ||
+                    request?.Data.ValueKind == JsonValueKind.Null)
+                {
+                    return BadRequest(new ApiErrorResponse
+                    {
+                        Message = "Data cannot be empty",
+                    });
+                }
 
-        //        //var result = await _companyService.SaveSyncDataAsync(companyKey, request.SyncData);
+                if (request?.Data.ValueKind != JsonValueKind.Object)
+                {
+                    return BadRequest(new ApiErrorResponse
+                    {
+                        Message = "Data must be a JSON object",
+                    });
+                }
 
-        //        return CreatedAtAction(nameof(GetSyncConfig), new ApiResponse<SyncDataResponseDto>
-        //        {
-        //            Success = true,
-        //            Message = "Sync data saved successfully",
-        //            Data = result
-        //        });
-        //    }
-        //    catch (KeyNotFoundException)
-        //    {
-        //        return Unauthorized(new ApiErrorResponse
-        //        {
-        //            Message = "Company not found",
-        //            ErrorCode = "COMPANY_NOT_FOUND"
-        //        });
-        //    }
-        //    catch (InvalidOperationException ex)
-        //    {
-        //        return Unauthorized(new ApiErrorResponse
-        //        {
-        //            Message = ex.Message,
-        //            ErrorCode = "SYNC_DISABLED"
-        //        });
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        _logger.LogError($"Error in SaveSyncData: {ex.Message}");
-        //        return StatusCode(500, new ApiErrorResponse
-        //        {
-        //            Message = "An unexpected error occurred",
-        //            ErrorCode = "INTERNAL_ERROR"
-        //        });
-        //    }
-        //}
+                _logger.LogInformation(
+                    "Syncing record for company {CompanyKey}",
+                    companyKey
+                );
+
+                var result = await _companyService.SyncAttendanceDataAsync(companyKey, request.Data);
+
+                return CreatedAtAction(nameof(GetSyncConfig), result);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError($"Error in SaveSyncData: {ex.Message}");
+                return StatusCode(500, new ApiErrorResponse
+                {
+                    Message = $"An unexpected error occurred: {ex.Message}",
+                });
+            }
+        }
 
         #region Private Helper Methods
 
-        private IActionResult ValidateCompanyKey(out Guid companyKey)
+        private bool ValidateCompanyKey(out Guid companyKey, out IActionResult? errorResult)
         {
             companyKey = Guid.Empty;
+            errorResult = null;
 
-            if (!Request.Headers.TryGetValue("X-Company-Key", out var header) ||
+            if (!Request.Headers.TryGetValue(COMPANY_KEY_HEADER, out var header) ||
                 !Guid.TryParse(header, out companyKey) ||
                 companyKey == Guid.Empty)
             {
                 _logger.LogWarning($"Invalid or missing company key: {header}");
-                return Unauthorized(new ApiErrorResponse
+
+                errorResult = Unauthorized(new ApiErrorResponse
                 {
                     Message = "Invalid or missing company key",
-                    ErrorCode = "INVALID_COMPANY_KEY"
                 });
+
+                return false;
             }
 
-            return null;
+            return true;
         }
 
         #endregion

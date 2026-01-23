@@ -10,8 +10,6 @@ namespace TimeTickSync.API.Data
         }
 
         public DbSet<Company> Companies { get; set; }
-        //public DbSet<SyncRecord> SyncRecords { get; set; }
-
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);

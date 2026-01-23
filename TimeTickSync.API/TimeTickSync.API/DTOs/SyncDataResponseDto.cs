@@ -2,7 +2,6 @@
 {
     public class SyncDataResponseDto
     {
-        public int RecordId { get; set; }
-        public DateTime SyncedDate { get; set; }
+        public long RecordId { get; set; }
     }
 }

@@ -1,7 +1,8 @@
-﻿namespace TimeTickSync.API.DTOs
+﻿using System.Text.Json;
+namespace TimeTickSync.API.DTOs
 {
     public class SyncDataRequestDto
     {
-        public object SyncData { get; set; }
+        public JsonElement Data { get; set; }
     }
 }

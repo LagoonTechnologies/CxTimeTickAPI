@@ -45,17 +45,16 @@ builder.Services.AddSwaggerGen(c =>
         Description = "Company Sync API with Repository Pattern"
     });
 
-    // Define the X-Company-Key header
-    c.AddSecurityDefinition("X-Company-Key", new OpenApiSecurityScheme
+    // Define the x-company-key header
+    c.AddSecurityDefinition("x-company-key", new OpenApiSecurityScheme
     {
-        Name = "X-Company-Key",
+        Name = "x-company-key",
         Type = SecuritySchemeType.ApiKey,
         In = ParameterLocation.Header,
         Description = "Enter your Company GUID",
         Scheme = "ApiKeyScheme"
     });
 
-    // ? THIS IS WHAT YOU WERE MISSING - Make it required for all endpoints
     c.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
         {
@@ -64,7 +63,7 @@ builder.Services.AddSwaggerGen(c =>
                 Reference = new OpenApiReference
                 {
                     Type = ReferenceType.SecurityScheme,
-                    Id = "X-Company-Key"
+                    Id = "x-company-key"
                 }
             },
             new string[] { }
@@ -81,7 +80,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(c =>
     {
         c.SwaggerEndpoint("/swagger/v1/swagger.json", "TimeTick Sync API v1");
-        c.RoutePrefix = string.Empty; // Swagger at root
+        c.RoutePrefix = string.Empty;
     });
 }
 

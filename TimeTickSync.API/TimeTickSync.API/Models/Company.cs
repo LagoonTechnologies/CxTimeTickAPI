@@ -12,7 +12,7 @@ namespace TimeTickSync.API.Models
         [Column("CompanyKey")]
         public Guid CompanyKey { get; set; }
         [Column("AreaAlias")]
-        public string AreaAlias { get; set; }
+        public required string AreaAlias { get; set; }
         [Column("IsSyncEnabled")]
         public bool IsSyncEnabled { get; set; }
     }

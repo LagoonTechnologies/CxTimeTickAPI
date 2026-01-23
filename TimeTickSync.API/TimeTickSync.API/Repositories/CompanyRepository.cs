@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using TimeTickSync.API.Data;
 using TimeTickSync.API.Models;
 
@@ -20,11 +21,23 @@ namespace TimeTickSync.API.Repositories
                 .FirstOrDefaultAsync(c => c.CompanyKey == companyKey);
         }
 
-        //public async Task<SyncRecord> AddSyncRecordAsync(SyncRecord syncRecord)
-        //{
-        //    await _context.SyncRecords.AddAsync(syncRecord);
-        //    await _context.SaveChangesAsync();
-        //    return syncRecord;
-        //}
+        public async Task<long> SyncAttendanceRecordAsync(int companyId, string jsonPayload)
+        {
+            var companyIdParam = new SqlParameter("@CompanyId", companyId);
+            var jsonParam = new SqlParameter("@JsonPayload", jsonPayload);
+            var recordIdParam = new SqlParameter("@RecordId", System.Data.SqlDbType.BigInt)
+            {
+                Direction = System.Data.ParameterDirection.Output
+            };
+
+            await _context.Database.ExecuteSqlRawAsync(
+                "EXEC sp_SyncAttendanceData @CompanyId, @JsonPayload, @RecordId OUTPUT",
+                companyIdParam,
+                jsonParam,
+                recordIdParam
+            );
+
+            return (long)recordIdParam.Value;
+        }
     }
 }

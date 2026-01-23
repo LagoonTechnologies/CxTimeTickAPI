@@ -2,7 +2,7 @@
 {
     public class SyncConfigResponseDto
     {
-        public string AreaAlias { get; set; }
+        public required string AreaAlias { get; set; }
         public bool IsSyncEnabled { get; set; }
     }
 }
