@@ -1,6 +1,6 @@
-# 🎯 TimeTick Sync API
+# 🎯 TimeTick WDMS Sync API
 
-RESTful API for syncing attendance data from WDMS devices to TimeTick system.
+RESTful API service built with ASP.NET Core 8.0 for syncing attendance data from WDMS devices to TimeTick system with **batch processing** support.
 
 ## 🚀 Getting Started
 
@@ -81,10 +81,10 @@ POST /api/sync
 Content-Type: application/json
 x-company-key: 6b969e80-f3ff-11e9-afc7-acde48001122
 
-{
-  "data": {
+[
+  {
     "empCode": "752100083",
-    "punchTime": "2026-01-23T14:30:00",
+    "punchTime": "2026-01-27T09:00:00",
     "punchState": 0,
     "verifyType": 4,
     "terminalSn": "AF4C221560425",
@@ -92,18 +92,37 @@ x-company-key: 6b969e80-f3ff-11e9-afc7-acde48001122
     "areaAlias": "LAGOON",
     "source": 1,
     "purpose": 9,
-    "crc": 42429,
     "empId": 5787840612866,
     "terminalId": 33
+  },
+  {
+    "empCode": "752100084",
+    "punchTime": "2026-01-27T09:15:00",
+    "punchState": 0,
+    "verifyType": 4,
+    "terminalSn": "AF4C221560425",
+    "terminalAlias": "Main Gate",
+    "areaAlias": "LAGOON",
+    "source": 1,
+    "purpose": 9,
+    "empId": 5787840612867,
+    "terminalId": 33
   }
-}
+]
 ```
 
 **✅ Response (201):**
 ```json
-{
-  "recordId": 12345
-}
+[
+  {
+    "id": 0,
+    "recordId": 12345
+  },
+  {
+    "id": 0,
+    "recordId": 12346
+  }
+]
 ```
 
 ---
@@ -113,7 +132,12 @@ x-company-key: 6b969e80-f3ff-11e9-afc7-acde48001122
 **🔴 400 Bad Request:**
 ```json
 {
-  "message": "Data cannot be empty"
+  "message": "Data array cannot be empty"
+}
+```
+```json
+{
+  "message": "Each data item must be a JSON object"
 }
 ```
 
@@ -127,7 +151,7 @@ x-company-key: 6b969e80-f3ff-11e9-afc7-acde48001122
 **🔴 500 Internal Server Error:**
 ```json
 {
-  "message": "An unexpected error occurred"
+  "message": "An unexpected error occurred: [error details]"
 }
 ```
 
@@ -152,13 +176,20 @@ x-company-key: 6b969e80-f3ff-11e9-afc7-acde48001122
 4. 📤 Set Method: POST
 5. 📝 Set Body (raw JSON):
 ```json
-{
-  "data": {
-    "empCode": "752100083",
-    "punchTime": "2026-01-23T14:30:00",
-    "terminalSn": "AF4C221560425"
+[
+  {
+    "empCode": "EMP001",
+    "punchTime": "2026-01-27T09:00:00",
+    "punchState": 0,
+    "terminalSn": "TERM001"
+  },
+  {
+    "empCode": "EMP002",
+    "punchTime": "2026-01-27T09:30:00",
+    "punchState": 0,
+    "terminalSn": "TERM001"
   }
-}
+]
 ```
 6. 🚀 Click Send
 
