@@ -1,5 +1,6 @@
 ﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 using TimeTickSync.API.Data;
 using TimeTickSync.API.Models;
 
@@ -25,17 +26,18 @@ namespace TimeTickSync.API.Repositories
         {
             var companyIdParam = new SqlParameter("@CompanyId", companyId);
             var jsonParam = new SqlParameter("@JsonPayload", jsonPayload);
-            var recordIdParam = new SqlParameter("@RecordId", System.Data.SqlDbType.BigInt)
+            var recordIdParam = new SqlParameter
             {
-                Direction = System.Data.ParameterDirection.Output
+                ParameterName = "@RecordId",
+                SqlDbType = SqlDbType.BigInt,
+                Direction = ParameterDirection.Output
             };
 
             await _context.Database.ExecuteSqlRawAsync(
-                "EXEC sp_SyncAttendanceData @CompanyId, @JsonPayload, @RecordId OUTPUT",
+                "EXEC [dbo].[sp_SyncAttendanceData] @CompanyId, @JsonPayload, @RecordId OUTPUT",
                 companyIdParam,
                 jsonParam,
-                recordIdParam
-            );
+                recordIdParam);
 
             return (long)recordIdParam.Value;
         }

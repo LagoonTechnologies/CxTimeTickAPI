@@ -6,6 +6,6 @@ namespace TimeTickSync.API.Services
     public interface ICompanyService
     {
         Task<SyncConfigResponseDto> GetSyncConfigAsync(Guid companyKey);
-        Task<SyncDataResponseDto> SyncAttendanceDataAsync(Guid companyKey, JsonElement data);
+        Task<List<SyncResultItem>> SyncAttendanceBatchAsync(Guid companyKey, List<JsonElement> dataArray);
     }
 }

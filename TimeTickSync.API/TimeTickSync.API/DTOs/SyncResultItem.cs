@@ -1,7 +1,8 @@
 ﻿namespace TimeTickSync.API.DTOs
 {
-    public class SyncDataResponseDto
+    public class SyncResultItem
     {
+        public long Id { get; set; }
         public long RecordId { get; set; }
     }
 }

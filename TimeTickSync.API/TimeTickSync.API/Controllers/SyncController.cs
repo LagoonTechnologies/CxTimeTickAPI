@@ -1,5 +1,5 @@
-﻿using System.Text.Json;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
+using System.Text.Json;
 using TimeTickSync.API.DTOs;
 using TimeTickSync.API.Services;
 
@@ -44,47 +44,49 @@ namespace TimeTickSync.API.Controllers
         }
 
         [HttpPost]
-        [ProducesResponseType(typeof(SyncDataResponseDto), StatusCodes.Status201Created)]
+        [ProducesResponseType(typeof(List<SyncResultItem>), StatusCodes.Status201Created)]
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> SyncData([FromBody] SyncDataRequestDto request)
+        public async Task<IActionResult> SyncData([FromBody] List<JsonElement> dataArray)
         {
             try
             {
                 bool isCompanyKeyValid = ValidateCompanyKey(out var companyKey, out var errorResult);
                 if (!isCompanyKeyValid) return errorResult!;
 
-                if (request?.Data.ValueKind == JsonValueKind.Undefined ||
-                    request?.Data.ValueKind == JsonValueKind.Null)
+                // Validate request
+                if (dataArray == null || dataArray.Count == 0)
                 {
                     return BadRequest(new ApiErrorResponse
                     {
-                        Message = "Data cannot be empty",
+                        Message = "Data array cannot be empty"
                     });
                 }
 
-                if (request?.Data.ValueKind != JsonValueKind.Object)
+                // Validate each item is an object
+                foreach (var item in dataArray)
                 {
-                    return BadRequest(new ApiErrorResponse
+                    if (item.ValueKind != JsonValueKind.Object)
                     {
-                        Message = "Data must be a JSON object",
-                    });
+                        return BadRequest(new ApiErrorResponse
+                        {
+                            Message = "Each data item must be a JSON object"
+                        });
+                    }
                 }
 
-                _logger.LogInformation(
-                    "Syncing record for company {CompanyKey}",
-                    companyKey
-                );
+                _logger.LogInformation("Syncing batch of {Count} records for company {CompanyKey}",
+                    dataArray.Count, companyKey);
 
-                var result = await _companyService.SyncAttendanceDataAsync(companyKey, request.Data);
+                var result = await _companyService.SyncAttendanceBatchAsync(companyKey, dataArray);
 
-                return CreatedAtAction(nameof(GetSyncConfig), result);
+                return Ok(result);
             }
             catch (Exception ex)
             {
-                _logger.LogError($"Error in SaveSyncData: {ex.Message}");
+                _logger.LogError("Error in SyncDataBatch: {Message}", ex.Message);
                 return StatusCode(500, new ApiErrorResponse
                 {
-                    Message = $"An unexpected error occurred: {ex.Message}",
+                    Message = $"An unexpected error occurred: {ex.Message}"
                 });
             }
         }

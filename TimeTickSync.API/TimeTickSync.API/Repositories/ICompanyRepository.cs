@@ -1,4 +1,5 @@
-﻿using TimeTickSync.API.Models;
+﻿using TimeTickSync.API.DTOs;
+using TimeTickSync.API.Models;
 
 namespace TimeTickSync.API.Repositories
 {

@@ -29,10 +29,13 @@ namespace TimeTickSync.API.Services
             };
         }
 
-        public async Task<SyncDataResponseDto> SyncAttendanceDataAsync(Guid companyKey, JsonElement data)
+        public async Task<List<SyncResultItem>> SyncAttendanceBatchAsync(Guid companyKey, List<JsonElement> dataArray)
         {
             if (companyKey == Guid.Empty)
                 throw new ArgumentException("Company key cannot be empty", nameof(companyKey));
+
+            if (dataArray == null || dataArray.Count == 0)
+                throw new ArgumentException("Data array cannot be empty", nameof(dataArray));
 
             var company = await _companyRepository.GetByCompanyKeyAsync(companyKey);
 
@@ -42,18 +45,49 @@ namespace TimeTickSync.API.Services
             if (!company.IsSyncEnabled)
                 throw new InvalidOperationException("Sync is disabled for this company");
 
-            var jsonPayload = data.GetRawText();
+            _logger.LogInformation("Processing batch of {Count} records for company {CompanyId}",
+                dataArray.Count, company.CompanyId);
 
-            _logger.LogInformation("Processing record for company {CompanyId}", company.CompanyId);
+            var results = new List<SyncResultItem>();
 
-            var recordId = await _companyRepository.SyncAttendanceRecordAsync(company.CompanyId, jsonPayload);
-
-            _logger.LogInformation("Sync completed: Record ID {RecordId}", recordId);
-
-            return new SyncDataResponseDto
+            foreach (var data in dataArray)
             {
-                RecordId = recordId
-            };
+                try
+                {
+                    var jsonPayload = data.GetRawText();
+
+                    // Get the original ID from the JSON
+                    long originalId = 0;
+                    if (data.TryGetProperty("id", out var idProperty))
+                    {
+                        originalId = idProperty.GetInt64();
+                    }
+
+                    if (originalId == 0)
+                    {
+                        _logger.LogWarning("Record missing 'id' field, skipping");
+                        continue;
+                    }
+
+                    var recordId = await _companyRepository.SyncAttendanceRecordAsync(company.CompanyId, jsonPayload);
+
+                    results.Add(new SyncResultItem
+                    {
+                        Id = originalId,
+                        RecordId = recordId
+                    });
+
+                    _logger.LogInformation("✓ Record ID {Id} → RecordId {RecordId}", originalId, recordId);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to sync record");
+                }
+            }
+
+            _logger.LogInformation("Batch sync completed: {Count} records synced", results.Count);
+
+            return results;
         }
     }
 }
